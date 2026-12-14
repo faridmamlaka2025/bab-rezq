@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --royal-blue: #1555A6;
+  --primary-blue: #287FE5;
+  --deep-navy: #0B2345;
+  --white: #FFFFFF;
+  --background: #F5F8FC;
+  --gold-accent: #E6AA32;
+  --dark-background: #101722;
+  --dark-card: #192535;
+}
+
+body {
+  @apply bg-background text-deep-navy;
+  font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  direction: rtl;
+}
+
+.rtl {
+  direction: rtl;
+  text-align: right;
+}
+
+.ltr {
+  direction: ltr;
+  text-align: left;
+}
