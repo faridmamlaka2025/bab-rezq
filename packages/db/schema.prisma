@@ -1,0 +1,663 @@
+// Prisma Schema - باب رزق
+// قاعدة بيانات منصة التوظيف المصرية
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  JOB_SEEKER
+  COMPANY_OWNER
+  COMPANY_HR
+  COMPANY_RECRUITER
+  COMPANY_BRANCH_MANAGER
+  SUPER_ADMIN
+  ADMIN
+  MODERATOR
+  COMPANY_REVIEWER
+  SUPPORT_AGENT
+  FINANCE_MANAGER
+  CONTENT_MANAGER
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  SUSPENDED
+}
+
+enum JobStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  CLOSED
+  ARCHIVED
+}
+
+enum ApplicationStatus {
+  NEW
+  UNDER_REVIEW
+  CONTACTED
+  INTERVIEW
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  HIRED
+}
+
+enum WorkType {
+  FULL_TIME
+  PART_TIME
+  FREELANCE
+  CONTRACT
+  INTERNSHIP
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  PENDING
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  phone         String   @unique
+  email         String?  @unique
+  passwordHash  String?
+  role          UserRole   @default(JOB_SEEKER)
+  isActive      Boolean    @default(true)
+  emailVerified Boolean    @default(false)
+  phoneVerified Boolean    @default(false)
+  lastLoginAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime?
+
+  profile       UserProfile?
+  skills        UserSkill[]
+  experiences   UserExperience[]
+  resumes       Resume[]
+  applications  Application[]
+  savedJobs     SavedJob[]
+  favoriteCompanies FavoriteCompany[]
+  messages      Message[]
+  notifications Notification[]
+  companyMembers CompanyMember[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+model UserProfile {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @db.Uuid
+  fullName          String
+  avatarUrl         String?
+  governorate       String
+  city              String
+  area              String?
+  street            String?
+  latitude          Decimal?
+  longitude         Decimal?
+  education         String
+  major             String?
+  experienceYears   Int      @default(0)
+  expectedSalary    Decimal?
+  workType          WorkType?
+  willingToRelocate Boolean  @default(false)
+  cvUrl             String?
+  lookingForJob     Boolean  @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skills UserSkill[]
+
+  @@map("user_profiles")
+}
+
+model UserSkill {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  profileId String   @db.Uuid
+  skill     String
+  level     String? // beginner, intermediate, advanced, expert
+  years     Int?
+  createdAt DateTime @default(now())
+
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("user_skills")
+}
+
+model UserExperience {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  profileId    String   @db.Uuid
+  company      String
+  position     String
+  startDate    DateTime
+  endDate      DateTime?
+  current      Boolean  @default(false)
+  description  String?
+  createdAt    DateTime @default(now())
+
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("user_experiences")
+}
+
+model Resume {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  title      String
+  fileUrl    String
+  fileName   String
+  fileSize   Int
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("resumes")
+}
+
+model Company {
+  id                   String   @id @default(uuid()) @db.Uuid
+  name                 String
+  slug                 String   @unique
+  logoUrl              String?
+  coverUrl             String?
+  description          String?
+  industry             String?
+  foundedYear          Int?
+  website              String?
+  phone                String?
+  email                String?
+  address              String?
+  governorate          String?
+  city                 String?
+  verificationStatus   VerificationStatus @default(UNVERIFIED)
+  verificationNote     String?
+  verifiedAt           DateTime?
+  verifiedBy           String?
+  subscriptionPlanId   String?  @db.Uuid
+  subscriptionExpiresAt DateTime?
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  deletedAt            DateTime?
+
+  documents   CompanyDocument[]
+  members     CompanyMember[]
+  branches    CompanyBranch[]
+  jobs        Job[]
+  applications Application[]
+  subscriptions Subscription[]
+  payments    Payment[]
+  invoices    Invoice[]
+  conversations Conversation[]
+
+  @@map("companies")
+}
+
+model CompanyDocument {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  type        String // commercial_register, tax_card, id, etc.
+  fileUrl     String
+  fileName    String
+  isVerified  Boolean  @default(false)
+  uploadedAt  DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("company_documents")
+}
+
+model CompanyMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  userId    String   @db.Uuid
+  role      String   // owner, hr_manager, recruiter, branch_manager, job_seeker
+  branchId  String?  @db.Uuid
+  isActive  Boolean  @default(true)
+  joinedAt  DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch  CompanyBranch? @relation(fields: [branchId], references: [id])
+
+  @@map("company_members")
+}
+
+model CompanyBranch {
+  id             String   @id @default(uuid()) @db.Uuid
+  companyId      String   @db.Uuid
+  name           String
+  address        String
+  governorate    String
+  city           String
+  area           String?
+  street         String?
+  latitude       Decimal?
+  longitude      Decimal?
+  phone          String?
+  managerName    String?
+  openingHours   Json?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  company   Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobs      Job[]
+  applications Application[]
+
+  @@map("company_branches")
+}
+
+model Location {
+  id          String  @id @default(uuid()) @db.Uuid
+  governorate String
+  city        String
+  area        String?
+  street      String?
+  latitude    Decimal?
+  longitude   Decimal?
+  createdAt   DateTime @default(now())
+
+  jobs         Job[]
+  companyBranches CompanyBranch[]
+  userProfiles UserProfile[]
+
+  @@map("locations")
+}
+
+model JobCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  parentId  String?  @db.Uuid
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent   JobCategory? @relation("JobCategoryParent", fields: [parentId], references: [id])
+  children JobCategory[] @relation("JobCategoryParent")
+  jobs     Job[]
+
+  @@map("job_categories")
+}
+
+model Job {
+  id                 String   @id @default(uuid()) @db.Uuid
+  companyId          String   @db.Uuid
+  branchId           String   @db.Uuid
+  categoryId         String   @db.Uuid
+  locationId         String   @db.Uuid
+  title              String
+  slug               String   @unique
+  description        String
+  requirements       String?
+  benefits           String?
+  salaryMin          Decimal?
+  salaryMax          Decimal?
+  currency           String   @default("EGP")
+  workType           WorkType
+  hoursPerWeek       Int?
+  vacationDays       Int?
+  applicationDeadline DateTime?
+  vacanciesCount     Int      @default(1)
+  experienceRequired String?
+  educationRequired  String?
+  status             JobStatus @default(DRAFT)
+  isFeatured         Boolean  @default(false)
+  isUrgent           Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  expiresAt          DateTime?
+  publishedAt        DateTime?
+
+  company     Company        @relation(fields: [companyId], references: [id])
+  branch      CompanyBranch  @relation(fields: [branchId], references: [id])
+  category    JobCategory    @relation(fields: [categoryId], references: [id])
+  location    Location       @relation(fields: [locationId], references: [id])
+  requirementsList JobRequirement[]
+  benefitsList    JobBenefit[]
+  applications  Application[]
+  savedBy       SavedJob[]
+
+  @@map("jobs")
+}
+
+model JobRequirement {
+  id    String   @id @default(uuid()) @db.Uuid
+  jobId String   @db.Uuid
+  text  String
+  sort  Int      @default(0)
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@map("job_requirements")
+}
+
+model JobBenefit {
+  id    String   @id @default(uuid()) @db.Uuid
+  jobId String   @db.Uuid
+  text  String
+  sort  Int      @default(0)
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@map("job_benefits")
+}
+
+model Application {
+  id                 String   @id @default(uuid()) @db.Uuid
+  jobId              String   @db.Uuid
+  userId             String   @db.Uuid
+  companyId          String   @db.Uuid
+  branchId           String   @db.Uuid
+  status             ApplicationStatus @default(NEW)
+  coverLetter        String?
+  resumeUrl          String?
+  appliedAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  source             String? // web, mobile, api
+
+  job      Job        @relation(fields: [jobId], references: [id])
+  user     User       @relation(fields: [userId], references: [id])
+  company  Company    @relation(fields: [companyId], references: [id])
+  branch   CompanyBranch @relation(fields: [branchId], references: [id])
+  history  ApplicationStatusHistory[]
+  interviews Interview[]
+
+  @@map("applications")
+}
+
+model ApplicationStatusHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  applicationId String @db.Uuid
+  status      ApplicationStatus
+  changedBy   String?  @db.Uuid
+  changedAt   DateTime @default(now())
+  note        String?
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  changedByUser User? @relation(fields: [changedBy], references: [id])
+
+  @@map("application_status_history")
+}
+
+model SavedJob {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  jobId     String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@map("saved_jobs")
+}
+
+model FavoriteCompany {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  companyId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@map("favorite_companies")
+}
+
+model Interview {
+  id          String   @id @default(uuid()) @db.Uuid
+  applicationId String @db.Uuid
+  title       String
+  scheduledAt DateTime
+  location    String?
+  notes       String?
+  status      String   @default("scheduled") // scheduled, completed, cancelled
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@map("interviews")
+}
+
+model Conversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company     @relation(fields: [companyId], references: [id])
+  user      User        @relation(fields: [userId], references: [id])
+  messages  Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id           String   @id @default(uuid()) @db.Uuid
+  conversationId String @db.Uuid
+  senderId     String   @db.Uuid
+  receiverId   String   @db.Uuid
+  content      String
+  isRead       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User       @relation(fields: [senderId], references: [id])
+  receiver     User       @relation(fields: [receiverId], references: [id])
+
+  @@map("messages")
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  type      String   // application_update, interview, message, job_alert, system
+  title     String
+  body      String
+  data      Json?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model Report {
+  id          String   @id @default(uuid()) @db.Uuid
+  reporterId  String   @db.Uuid
+  type        String   // job, company, user
+  targetId    String   @db.Uuid
+  reason      String
+  description String?
+  status      String   @default("open") // open, reviewed, closed
+  reviewedBy  String?  @db.Uuid
+  reviewedAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  @@map("reports")
+}
+
+model SubscriptionPlan {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String   @unique
+  description String?
+  price       Decimal  @db.Decimal(10, 2)
+  currency    String   @default("EGP")
+  interval    String   @default("monthly") // monthly, yearly
+  maxJobs     Int      @default(0) // 0 = unlimited
+  maxFeatured Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subscriptions Subscription[]
+
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id               String   @id @default(uuid()) @db.Uuid
+  companyId        String   @db.Uuid
+  planId           String   @db.Uuid
+  status           SubscriptionStatus @default(PENDING)
+  startsAt         DateTime
+  expiresAt        DateTime
+  autoRenew        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id])
+  plan    SubscriptionPlan @relation(fields: [planId], references: [id])
+  payments  Payment[]
+  invoices  Invoice[]
+
+  @@map("subscriptions")
+}
+
+model Payment {
+  id           String   @id @default(uuid()) @db.Uuid
+  companyId    String   @db.Uuid
+  subscriptionId String? @db.Uuid
+  amount       Decimal  @db.Decimal(10, 2)
+  currency     String   @default("EGP")
+  provider     String   // paymob, stripe, fawry, manual
+  providerRef  String?
+  status       String   @default("pending") // pending, completed, failed, refunded
+  paidAt       DateTime?
+  createdAt    DateTime @default(now())
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+  invoices    Invoice[]
+
+  @@map("payments")
+}
+
+model Invoice {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  subscriptionId String? @db.Uuid
+  paymentId   String?  @db.Uuid
+  number      String   @unique
+  amount      Decimal  @db.Decimal(10, 2)
+  currency    String   @default("EGP")
+  status      String   @default("unpaid") // unpaid, paid, cancelled
+  dueDate     DateTime?
+  paidAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+  payment     Payment?     @relation(fields: [paymentId], references: [id])
+
+  @@map("invoices")
+}
+
+model AdminUser {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @db.Uuid
+  role      String   // super_admin, admin, moderator, etc.
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auditLogs AuditLog[]
+
+  @@map("admin_users")
+}
+
+model Role {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  id         String   @id @default(uuid()) @db.Uuid
+  roleId     String   @db.Uuid
+  permissionId String @db.Uuid
+  createdAt  DateTime @default(now())
+
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  adminUserId  String?  @db.Uuid
+  action       String   // create, update, delete, verify, suspend
+  entityType   String   // user, company, job, application
+  entityId     String   @db.Uuid
+  oldValues    Json?
+  newValues    Json?
+  reason       String?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  adminUser AdminUser? @relation(fields: [adminUserId], references: [id])
+
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     String
+  type      String   @default("string") // string, number, boolean, json
+  isPublic  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("system_settings")
+}
